@@ -22,7 +22,7 @@ dependencies = [
     "fastapi>=0.100",
     "pydantic>2",
     "pydantic-settings>=2",
-    "safir>=5",
+    "safir>=16",
     "uvicorn[standard]>=0.34",
 ]
 dynamic = ["version"]
@@ -39,7 +39,7 @@ build-backend = "setuptools.build_meta"
 dev = [
     "asgi-lifespan",
     "coverage[toml]>=5.0.2",
-    "httpx",
+    "httpx2",
     "pytest",
     "pytest-asyncio",
     "pytest-cov",
