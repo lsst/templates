@@ -1,7 +1,7 @@
 """Tests for the {{ cookiecutter.module_name }}.handlers.external module and routes."""
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 
 from {{ cookiecutter.module_name }}.config import config
 
