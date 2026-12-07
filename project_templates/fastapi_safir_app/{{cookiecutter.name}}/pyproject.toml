@@ -23,9 +23,9 @@ dependencies = [
     "pydantic>2",
     "pydantic-settings>=2",
     {%- if cookiecutter.flavor == "UWS" %}
-    "safir[uws]>=9.0.1",
+    "safir[uws]>=16",
     {%- else %}
-    "safir>=5",
+    "safir>=16",
     {%- endif %}
     "uvicorn[standard]>=0.34",
 ]
@@ -43,7 +43,7 @@ build-backend = "setuptools.build_meta"
 dev = [
     "asgi-lifespan",
     "coverage[toml]>=5.0.2",
-    "httpx",
+    "httpx2",
     "pytest",
     "pytest-asyncio",
     "pytest-cov",

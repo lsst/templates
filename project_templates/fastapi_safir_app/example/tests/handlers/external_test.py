@@ -1,7 +1,7 @@
 """Tests for the example.handlers.external module and routes."""
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 
 from example.config import config
 
