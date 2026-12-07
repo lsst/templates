@@ -2,11 +2,52 @@ name: CI
 
 'on': [push, pull_request, workflow_dispatch]
 
+# TEMPORARY: this workflow is an unrolled copy of the build job in
+# lsst-sqre/rubin-sphinx-technote-workflows so that it can upload to Docverse
+# with a pre-release docverse-upload. It will go back to calling the shared
+# workflow once that workflow uploads to Docverse.
+
 jobs:
-  call-workflow:
-    uses: lsst-sqre/rubin-sphinx-technote-workflows/.github/workflows/ci.yaml@v1
-    with:
-      handle: testn-000
-    secrets:
-      ltd_username: ${{ secrets.LTD_USERNAME }}
-      ltd_password: ${{ secrets.LTD_PASSWORD }}
+  build:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write  # lets docverse-upload authenticate with GitHub OIDC
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # full history for metadata
+          submodules: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Python install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Run pre-commit
+        uses: pre-commit/action@v3.0.1
+
+      - name: Install tox
+        run: |
+          python -m pip install tox
+
+      - name: Build
+        run: |
+          make html
+
+      - name: Upload
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: lsst-sqre/docverse-upload@tickets/DM-56095-github-oidc
+        with:
+          org: rubin
+          project: testn-000
+          dir: "_build/html"
+          # TEMPORARY: the roundtable-dev Docverse. Remove to use production.
+          base-url: https://roundtable-dev.lsst.cloud/docverse/api

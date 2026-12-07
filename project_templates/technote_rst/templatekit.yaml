@@ -73,3 +73,14 @@ dialog_fields:
   - label: "Initial copyright holder"
     key: "copyright_holder"
     component: "select"
+
+# Read only by templatebot: register new technotes with Docverse rather than
+# LSST the Docs, and provision the repository's GitHub project in Gafaelfawr
+# so that its CI workflow can upload to Docverse.
+templatebot:
+  docs:
+    platform: docverse
+    docverse:
+      org: rubin
+      github_project_template: technote
+      tracking_mode: git_ref
