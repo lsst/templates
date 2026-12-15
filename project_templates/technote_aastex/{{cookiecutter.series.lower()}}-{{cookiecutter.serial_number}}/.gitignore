@@ -9,3 +9,9 @@
 *.dvi
 *.pdf
 authors.tex
+authors.txt
+authors.csv
+lander/
+forAAS/
+client_secret.json
+token.pickle

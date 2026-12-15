@@ -42,6 +42,7 @@
     "University of Washington"
   ],
   "_copy_without_render": [
+    "*authorsupdate.yaml",
     "*.bib",
     "*acron*",
     "*.py",
