@@ -1,0 +1,3 @@
+lander<2.0.0
+six>=1.17.0
+setuptools<81

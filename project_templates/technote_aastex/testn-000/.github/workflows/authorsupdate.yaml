@@ -1,0 +1,130 @@
+name: Process Author signup form
+
+# Rebuilds authors.yaml from a Google author signup form and opens a PR when
+# new authors have signed up. See "I want a paper signup sheet" in
+# lsst-texmf/docs/authordb.rst for how to set up the form.
+#
+# Before enabling this you need to:
+#  - set AUTHOR_SHEET_ID (and AUTHOR_SHEET_RANGE, AUTHOR_ID_COL if needed)
+#    in the Makefile to point at the form's response sheet,
+#  - commit token.pickle.gpg (made with: gpg -c token.pickle),
+#  - add these GitHub repository secrets:
+#      FORM_ACCESS_CLIENT  contents of client_secret.json
+#      TOKEN_PASSPHRASE    passphrase used to encrypt token.pickle.gpg
+#      AUTHOR_FORM_PAT     a personal access token able to push branches and
+#                          open PRs (so the PR triggers the CI build)
+
+on:
+  workflow_dispatch:
+  # Uncomment the schedule and cron lines below if you want nightly author form
+  # processing and you have set up the tokens in GitHub and the form pointer
+  # in the Makefile (see above).
+  # schedule:
+  #   #  UTC min hour day month dayOfWeek
+  #   - cron: '40 6 * * *'
+
+env:
+  # Branch to check out and to target the PR against.
+  # You probably want this to be your working ticket branch (e.g.
+  # tickets/DM-NNNNN) rather than main, so author updates are merged into
+  # the branch you are working on and reviewed with the rest of the paper.
+  # NOTE: scheduled runs always use the copy of this workflow on main (the
+  # default branch), so a change to TARGET_BRANCH only takes effect once it
+  # has been pushed to main.
+  TARGET_BRANCH: main
+
+jobs:
+  authorform:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TARGET_BRANCH }}
+          fetch-depth: 0 # full history for metadata
+          submodules: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install uv
+          python -m uv pip install --system -r lsst-texmf/requirements.txt
+
+      - name: Process form
+        env:
+          CLIENT: ${{ secrets.FORM_ACCESS_CLIENT }}
+          TOKEN_PASSPHRASE: ${{ secrets.TOKEN_PASSPHRASE }}
+        run: |
+          echo "$CLIENT" > client_secret.json
+          SKIP=$(cat skip.count 2>/dev/null || echo 0)
+          ./lsst-texmf/bin/decrypt_secret.sh "$TOKEN_PASSPHRASE"
+          # Rebuild the full author list each time - it is small
+          rm -f authors.yaml
+          make authors.yaml
+          SKIP2=$(cat skip.count)
+          # Only make a PR if there is a new author
+          if [ "$SKIP2" -gt "$SKIP" ]; then
+              echo "Got new authors: $SKIP2 rows, had $SKIP"
+              echo "NEWAUTHORS=true" >> "$GITHUB_ENV"
+          else
+              echo "No new authors: $SKIP2 rows, had $SKIP"
+              echo "NEWAUTHORS=false" >> "$GITHUB_ENV"
+          fi
+
+      # New authors may only be in the latest lsst-texmf authordb
+      - name: Update lsst-texmf submodule to latest remote
+        if: env.NEWAUTHORS == 'true'
+        run: |
+          git submodule sync --recursive
+          git submodule update --init --recursive --remote lsst-texmf
+
+      - name: Check diff
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Current repository status:"
+          git status --short --ignore-submodules=none
+
+          echo "Submodule commit change:"
+          git diff --submodule=log --ignore-submodules=dirty HEAD -- lsst-texmf
+
+          git add authors.yaml skip.count
+          if git diff --quiet --ignore-submodules=dirty HEAD -- authors.yaml skip.count lsst-texmf; then
+            echo "No authors or lsst-texmf changes"
+            echo "CHANGED=false" >> "$GITHUB_ENV"
+          else
+            echo "Authors or lsst-texmf changed"
+            echo "CHANGED=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Commit new authors.yaml
+        if: env.CHANGED == 'true'
+        run: | # create-pull-request adds all files - these must not be added
+          rm -f client_secret.json token.pickle
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git commit -m "Author updates from Google form and/or new lsst-texmf" authors.yaml skip.count lsst-texmf
+
+      - name: Create Pull Request
+        id: cpr
+        if: env.CHANGED == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ secrets.AUTHOR_FORM_PAT }}
+          base: ${{ env.TARGET_BRANCH }}
+          # Fixed branch name: an open PR is updated in place rather than a
+          # new branch being created on every run.
+          branch: update-authors-from-form
+          # Remove the branch if it no longer differs from base.
+          delete-branch: true
+          title: Automatic authors update
+          commit-message: Authors update from Google form
+          body: |
+            Update authors.yaml from new entries in the Google form
+            and update the lsst-texmf submodule reference.

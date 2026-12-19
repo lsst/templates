@@ -8,3 +8,9 @@
 *.xdv
 *.dvi
 *.pdf
+authors.txt
+authors.csv
+lander/
+forSPIE/
+client_secret.json
+token.pickle
